@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Financial Reports | FrostTech TEST</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f9;color:#172b45;font:15px Arial,sans-serif}
+header{background:#102b4e;color:#fff;padding:20px}header h1{margin:0 0 6px;font-size:22px}header p{margin:0;color:#d8e8f4}
+main{max-width:1100px;margin:20px auto;padding:0 14px 40px}.card{background:#fff;border:1px solid #dce4ed;border-radius:10px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1;min-width:170px}label{display:block;font-weight:bold;font-size:13px;margin-bottom:6px}
+select,input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;font:inherit;color:inherit}
+button,.link{display:inline-block;padding:11px 15px;border:0;border-radius:7px;background:#087f8c;color:white;font-weight:bold;text-decoration:none;cursor:pointer}
+button.secondary,.link.secondary{background:#e6edf4;color:#173b60}.notice{padding:12px;border-radius:7px;background:#eef5fb;margin:12px 0;line-height:1.5}.notice.error{background:#fff0f0;color:#9b1c1c}.notice.success{background:#eaf8ef;color:#17633b}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.report h2{font-size:17px;margin:0 0 12px;color:#123d68}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #e5eaf0}th{background:#f5f8fb}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.metric{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.metric div{background:#f5f8fb;border-radius:8px;padding:12px}.metric small{display:block;color:#64748b;margin-bottom:7px}.metric strong{font-size:18px}
+.small{font-size:12px;color:#64748b;line-height:1.5}.actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.metric{grid-template-columns:1fr}.tablewrap{overflow-x:auto}table{min-width:470px}}
+@media print{body{background:#fff}header{background:#fff;color:#000;border-bottom:2px solid #123d68}header p{color:#333}.no-print{display:none!important}.card{box-shadow:none;break-inside:avoid}.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><h1>FrostTech HVAC and Refrigeration</h1><p>Financial Statements and Management Reporting · ISOLATED TEST ENVIRONMENT</p></header>
+<main>
+<section class="card no-print">
+ <div class="row">
+  <div class="field"><label for="period">Accounting Period</label><select id="period"><option value="">Loading periods…</option></select></div>
+  <button id="refresh">Refresh Reports</button><button class="secondary" id="print">Print / Save PDF</button>
+  <a class="link secondary" href="test-admin-login.html">Administrator Sign In</a>
+ </div>
+ <div id="notice" class="notice">Connecting to the isolated FrostTech test project…</div>
+</section>
+<section class="card">
+ <h2 style="margin:0 0 12px">Management Summary</h2>
+ <div class="metric" id="summary"><div><small>Posted journals</small><strong>—</strong></div><div><small>Trial Balance difference</small><strong>—</strong></div><div><small>Net profit / (loss)</small><strong>—</strong></div></div>
+ <p class="small">All financial statement figures are generated from posted journal entries only. Submitted, rejected and draft entries are excluded.</p>
+</section>
+<div class="grid">
+ <section class="card report"><h2>Trial Balance — Cumulative as at period end</h2><div class="tablewrap" id="tb"></div><p class="small" id="tbfoot"></p></section>
+ <section class="card report"><h2>Profit and Loss — Selected period</h2><div class="tablewrap" id="pl"></div></section>
+ <section class="card report"><h2>Balance Sheet — As at period end</h2><div class="tablewrap" id="bs"></div><p class="small">Includes cumulative posted asset, liability and equity balances, plus the selected period's result.</p></section>
+ <section class="card report"><h2>Cash / Bank Movement — Selected period</h2><div class="tablewrap" id="cash"></div><p class="small">This is a cash-account movement summary, not yet a fully classified IAS 7 cash-flow statement. It includes posted journal lines to accounts 1000 and 1010.</p></section>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+ const SUPABASE_URL="https://gqnidjifiobhqhnxjlow.supabase.co";
+ const SUPABASE_KEY="sb_publishable_epS9WBwMNlSIgxQ3JXHQIw_4JvBO-sL";
+ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ const $=id=>document.getElementById(id);
+ const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+ function notice(msg,type){$("notice").textContent=msg;$("notice").className="notice"+(type?" "+type:"");}
+ function table(headers,rows){return '<table><thead><tr>'+headers.map((h,i)=>'<th'+(i>0?' class="num"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>'<td'+(i>0?' class="num"':'')+'>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+ async function init(){
+  const {data:{session},error:se}=await db.auth.getSession();if(se)throw se;
+  if(!session){notice("Please sign in with an authorised test administrator account.","error");setTimeout(()=>location.href="test-admin-login.html?return=financial-reports-test.html",800);return;}
+  const {data:role,error:re}=await db.rpc("admin_get_my_role");if(re)throw re;
+  if(!["super_admin","finance_admin"].includes(role)){notice("This test reporting page is restricted to the Super Administrator or an authorised Finance Administrator.","error");return;}
+  const {data:periods,error:pe}=await db.from("ft_bookkeeping_periods").select("id,period_name,start_date,end_date,status").order("start_date");
+  if(pe)throw pe;
+  $("period").innerHTML="";
+  (periods||[]).forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.period_name+" ("+p.start_date+" to "+p.end_date+")";o.dataset.start=p.start_date;o.dataset.end=p.end_date;$("period").append(o);});
+  if(!periods?.length){notice("No accounting period is configured in the test project.","error");return;}
+  await load();
+ }
+ async function load(){
+  const o=$("period").selectedOptions[0];if(!o)return;
+  $("refresh").disabled=true;notice("Loading posted-ledger reports…");
+  try{
+   const {data,error}=await db.rpc("ft_get_financial_reports",{p_start_date:o.dataset.start,p_end_date:o.dataset.end});if(error)throw error;
+   const tb=data.trial_balance||[],t=data.trial_balance_totals||{},pl=data.profit_and_loss||{},bs=data.balance_sheet||{},c=data.cash_movement||{};
+   $("tb").innerHTML=table(["Account","Debit","Credit"],tb.map(a=>[a.code+" · "+a.name,money(a.debit_balance),money(a.credit_balance)]));
+   $("tbfoot").textContent="Total debit "+money(t.debits)+" · Total credit "+money(t.credits)+" · Difference "+money(t.difference);
+   $("pl").innerHTML=table(["Description","Amount"],[["Revenue",money(pl.revenue)],["Expenses",money(pl.expenses)],["Net Profit / (Loss)",money(pl.net_profit)]]);
+   $("bs").innerHTML=table(["Description","Amount"],[["Total Assets",money(bs.assets)],["Total Liabilities",money(bs.liabilities)],["Equity before period result",money(bs.equity_before_period_result)],["Period Profit / (Loss)",money(bs.period_result)],["Total Equity",money(bs.total_equity)],["Liabilities + Equity",money(bs.liabilities_and_equity)],["Balance Difference",money(bs.balance_difference)]]);
+   $("cash").innerHTML=table(["Description","Amount"],[["Opening cash",money(c.opening_cash)],["Posted receipts",money(c.receipts)],["Posted payments",money(c.payments)],["Net movement",money(c.net_movement)],["Closing cash",money(c.closing_cash)]]);
+   $("summary").innerHTML='<div><small>Posted journals</small><strong>'+Number(data.journal_summary?.posted_count||0)+'</strong></div><div><small>Trial Balance difference</small><strong>'+money(t.difference)+'</strong></div><div><small>Net profit / (loss)</small><strong>'+money(pl.net_profit)+'</strong></div>';
+   notice("Reports refreshed. "+Number(data.journal_summary?.posted_count||0)+" posted journal(s) included. "+data.basis+".","success");
+  }catch(e){notice(e.message||"Unable to load financial reports.","error");}
+  finally{$("refresh").disabled=false;}
+ }
+ $("refresh").addEventListener("click",load);$("period").addEventListener("change",load);$("print").addEventListener("click",()=>window.print());
+ init().catch(e=>notice(e.message||"Unable to initialise reporting page.","error"));
+})();
+</script>
+</body></html>
