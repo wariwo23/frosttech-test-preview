@@ -644,7 +644,7 @@
           const currentDirectory = window.location.pathname.slice(0, window.location.pathname.lastIndexOf("/") + 1);
           if (destination.origin !== window.location.origin ||
               !destination.pathname.startsWith(currentDirectory) ||
-              !["admin-independent-quotations-test.html", "supplier-applications-test.html"].includes(destination.pathname.split("/").pop())) {
+              !["admin-independent-quotations-test.html", "supplier-applications-test.html", "financial-reports-test.html"].includes(destination.pathname.split("/").pop())) {
             return "admin-independent-quotations-test.html";
           }
           return destination.href;
